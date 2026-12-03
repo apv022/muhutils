@@ -1,0 +1,12 @@
+# Built binaries
+/muhcpu
+/muhgpu
+*.exe
+
+# Local build artifacts
+*.o
+*.a
+/dist/
+
+# OS cruft
+.DS_Store
