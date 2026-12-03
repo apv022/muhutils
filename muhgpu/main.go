@@ -677,13 +677,16 @@ func normalizeLinkSpeed(s string) string {
 func normalizeLinkWidth(s string) string {
 	s = strings.TrimSpace(s)
 	s = strings.TrimPrefix(s, "x")
-	if s == "" || s == "0" {
+	if s == "" {
 		return "unknown"
 	}
-	if _, err := strconv.Atoi(s); err != nil {
+	v, err := strconv.Atoi(s)
+	// 255 is the kernel's "unknown/unsupported" sentinel; anything above a
+	// real PCIe width is not a width either.
+	if err != nil || v <= 0 || v > 64 {
 		return "unknown"
 	}
-	return "x" + s
+	return fmt.Sprintf("x%d", v)
 }
 
 func firstNonEmpty(values ...string) string {
@@ -705,12 +708,34 @@ func readMaxClockMHz(devPath string) int {
 		"tile0/gt0/freq0/max_freq",
 		"tile0/gt0/freq0/rp0_freq",
 	}
-	for _, c := range candidates {
-		if v, ok := readIntFile(filepath.Join(devPath, c)); ok && v > 0 {
-			return v
+	for _, dir := range clockDirs(devPath) {
+		for _, c := range candidates {
+			if v, ok := readIntFile(filepath.Join(dir, c)); ok && v > 0 {
+				return v
+			}
 		}
 	}
 	return 0
+}
+
+// clockDirs returns the PCI device directory and any DRM card directories
+// below it.  i915 exposes its gt frequency files under the DRM card, not at
+// the top of the PCI device directory.
+func clockDirs(devPath string) []string {
+	dirs := []string{devPath}
+	base := filepath.Join(devPath, "drm")
+	entries, err := os.ReadDir(base)
+	if err != nil {
+		return dirs
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasPrefix(name, "card") || strings.Contains(name, "-") {
+			continue
+		}
+		dirs = append(dirs, filepath.Join(base, name))
+	}
+	return dirs
 }
 
 // ---------------------------------------------------------------------------
@@ -780,14 +805,21 @@ func collectSysfsLive(g *GPU) {
 
 	// Intel i915/xe expose current and maximum frequencies in MHz.
 	if live.GraphicsClockMHz == nil {
-		for _, rel := range []string{
-			"gt_cur_freq_mhz", "gt_act_freq_mhz",
-			"gt/gt0/rps_cur_freq_mhz", "gt/gt0/rps_act_freq_mhz",
-			"tile0/gt0/freq0/cur_freq", "tile0/gt0/freq0/act_freq",
-		} {
-			if v, ok := readIntFile(filepath.Join(devPath, rel)); ok && v > 0 {
-				live.GraphicsClockMHz = &v
-				got = true
+		for _, dir := range clockDirs(devPath) {
+			found := false
+			for _, rel := range []string{
+				"gt_cur_freq_mhz", "gt_act_freq_mhz",
+				"gt/gt0/rps_cur_freq_mhz", "gt/gt0/rps_act_freq_mhz",
+				"tile0/gt0/freq0/cur_freq", "tile0/gt0/freq0/act_freq",
+			} {
+				if v, ok := readIntFile(filepath.Join(dir, rel)); ok && v > 0 {
+					live.GraphicsClockMHz = &v
+					got = true
+					found = true
+					break
+				}
+			}
+			if found {
 				break
 			}
 		}
