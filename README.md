@@ -12,17 +12,18 @@ systems, no background daemons, no phone-home.
 | Tool | What it is | Status |
 |---|---|---|
 | [muhcpu](docs/muhcpu.md) | CPU info tool with original art. Facts from `/proc/cpuinfo` and `/sys`, nothing guessed. | available |
-| [muhgpu](docs/muhgpu.md) | GPU info tool, in the same spirit as `muhcpu`. | building |
+| [muhgpu](docs/muhgpu.md) | GPU info tool with original art. Reads sysfs, and `nvidia-smi` only with `--live`. | available |
 
 More utils get added as they're made. If it runs in a terminal and scratches an
 itch, it probably belongs here.
 
 ## Install
 
-Install `muhcpu` with one command (Go 1.22 or newer):
+Install a tool with one command (Go 1.22 or newer):
 
 ```sh
 GOBIN=~/.local/bin go install github.com/apv022/muhutils/muhcpu@latest
+GOBIN=~/.local/bin go install github.com/apv022/muhutils/muhgpu@latest
 ```
 
 Make sure `~/.local/bin` exists and is on your `PATH`. Without `GOBIN`, Go puts
@@ -33,8 +34,8 @@ build from a checkout:
 
 ```sh
 git clone https://github.com/apv022/muhutils.git
-cd muhutils/muhcpu
-CGO_ENABLED=0 go build -o ~/.local/bin/muhcpu .
+cd muhutils/muhcpu && CGO_ENABLED=0 go build -o ~/.local/bin/muhcpu .
+cd ../muhgpu     && CGO_ENABLED=0 go build -o ~/.local/bin/muhgpu .
 ```
 
 Binaries are static, so they work on any Linux box with a compatible CPU.
