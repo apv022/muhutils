@@ -1,6 +1,7 @@
 # Built binaries (inside each tool directory)
 /muhcpu/muhcpu
 /muhgpu/muhgpu
+/muhbat/muhbat
 *.exe
 
 # Local build artifacts
